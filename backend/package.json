@@ -1,0 +1,43 @@
+{
+  "name": "@krikbuzz-live/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "db:generate": "prisma generate",
+    "db:validate": "prisma validate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "test": "node test/run-isolated.mjs",
+    "test:api": "tsx --test --test-concurrency=1 test/api.test.ts test/simulator.test.ts test/prediction.test.ts test/lifecycle.test.ts test/chat.test.ts test/ai.test.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "6.12.0",
+    "argon2": "^0.45.3",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^8.1.0",
+    "jose": "^6.3.1",
+    "socket.io": "^4.8.3",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.5",
+    "@types/node": "^24.10.1",
+    "prisma": "6.12.0",
+    "socket.io-client": "^4.8.3",
+    "socket.io-client": "^4.8.4",
+    "tsx": "^4.21.0",
+    "typescript": "~5.9.3"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
+}

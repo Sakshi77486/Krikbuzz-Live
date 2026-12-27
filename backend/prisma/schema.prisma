@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum MatchStatus {
+  LIVE
+  UPCOMING
+  COMPLETED
+}
+
+enum TeamSide {
+  TEAM_A
+  TEAM_B
+}
+
+enum InningsStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum ExtraType {
+  NONE
+  WIDE
+  NO_BALL
+  BYE
+  LEG_BYE
+  NO_BALL_BYE
+  NO_BALL_LEG_BYE
+}
+
+enum WicketType {
+  BOWLED
+  CAUGHT
+  LBW
+  RUN_OUT
+  STUMPED
+  HIT_WICKET
+  OBSTRUCTING_FIELD
+  RETIRED_HURT
+  RETIRED_OUT
+  HIT_BALL_TWICE
+  TIMED_OUT
+}
+
+enum PredictionBucket {
+  ZERO_TO_FIVE
+  SIX_TO_TEN
+  ELEVEN_PLUS
+}
+
+enum PredictionStatus {
+  OPEN
+  SETTLED
+  VOID
+}
+
+enum ChatMessageStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String        @db.VarChar(100)
+  email        String        @unique @db.VarChar(254)
+  passwordHash String        @db.VarChar(255)
+  role         UserRole      @default(USER)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @db.Timestamptz(3)
+  predictions  Prediction[]
+  chatMessages ChatMessage[]
+
+  @@index([role])
+}
+
+model Match {
+  id             String        @id @default(cuid())
+  title          String        @db.VarChar(200)
+  teamAName      String        @db.VarChar(100)
+  teamAShortName String        @db.VarChar(20)
+  teamBName      String        @db.VarChar(100)
+  teamBShortName String        @db.VarChar(20)
+  status         MatchStatus   @default(UPCOMING)
+  isDemo         Boolean       @default(false)
+  venue          String?       @db.VarChar(200)
+  scheduledAt    DateTime?     @db.Timestamptz(3)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
+  innings        Innings[]
+  balls          Ball[]        @relation("MatchBalls")
+  predictions    Prediction[]  @relation("MatchPredictions")
+  chatMessages   ChatMessage[]
+
+  @@index([status, scheduledAt])
+}
+
+model Innings {
+  id            String        @id @default(cuid())
+  matchId       String
+  inningsNumber Int
+  battingTeam   TeamSide
+  bowlingTeam   TeamSide
+  runs          Int           @default(0)
+  wickets       Int           @default(0)
+  legalBalls    Int           @default(0)
+  extras        Int           @default(0)
+  status        InningsStatus @default(NOT_STARTED)
+  match         Match         @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  balls         Ball[]        @relation("InningsBalls")
+  predictions   Prediction[]  @relation("InningsPredictions")
+
+  @@unique([matchId, inningsNumber])
+  @@unique([matchId, id])
+  @@index([matchId, status])
+}
+
+model Ball {
+  id         String      @id @default(cuid())
+  matchId    String
+  inningsId  String
+  seq        Int
+  overNumber Int
+  ballNumber Int
+  batter     String      @db.VarChar(100)
+  bowler     String      @db.VarChar(100)
+  runs       Int         @default(0)
+  batterRuns Int         @default(0)
+  extras     Int         @default(0)
+  extraType  ExtraType   @default(NONE)
+  isWicket   Boolean     @default(false)
+  wicketType WicketType?
+  commentary String?     @db.Text
+  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
+  match      Match       @relation("MatchBalls", fields: [matchId], references: [id], onDelete: Cascade)
+  innings    Innings     @relation("InningsBalls", fields: [matchId, inningsId], references: [matchId, id], onDelete: Cascade)
+
+  @@unique([matchId, seq])
+  @@index([inningsId, overNumber, ballNumber])
+  @@index([matchId, createdAt])
+}
+
+model Prediction {
+  id           String            @id @default(cuid())
+  userId       String
+  matchId      String
+  inningsId    String
+  overNumber   Int
+  bucket       PredictionBucket
+  points       Int?
+  actualBucket PredictionBucket?
+  status       PredictionStatus  @default(OPEN)
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match        Match             @relation("MatchPredictions", fields: [matchId], references: [id], onDelete: Cascade)
+  innings      Innings           @relation("InningsPredictions", fields: [matchId, inningsId], references: [matchId, id], onDelete: Cascade)
+
+  @@unique([userId, matchId, inningsId, overNumber])
+  @@index([matchId, inningsId, overNumber])
+  @@index([userId, createdAt])
+}
+
+model SimulatorLease {
+  id        String   @id
+  ownerId   String
+  expiresAt DateTime @db.Timestamptz(3)
+}
+
+model ChatMessage {
+  id        String            @id @default(cuid())
+  userId    String
+  matchId   String?
+  text      String            @db.VarChar(2000)
+  status    ChatMessageStatus @default(PENDING)
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match     Match?            @relation(fields: [matchId], references: [id], onDelete: SetNull)
+
+  @@index([matchId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+}
